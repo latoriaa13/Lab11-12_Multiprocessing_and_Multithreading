@@ -77,25 +77,26 @@ setting to every child it starts.
 Each entry is the elapsed time in seconds to generate all 50 images with the
 specified combination.
 
-| Threads / Processes | 1 | 2 | 5 | 10 | 20 |
-|----------------------:|--:|--:|--:|---:|---:|
-| 1  | 65.77 | 40.38 | 27.38 | 15.20 | 13.95 |
-| 2  | 51.26 | 32.99 | 18.44 | 14.81 | 13.22 |
-| 5  | 35.41 | 20.43 | **12.42** | 13.22 | 13.82 |
-| 10 | 21.53 | 17.42 | 14.30 | 17.44 | 14.76 |
-| 20 | 19.75 | 19.01 | 16.49 | 17.31 | 14.70 |
+| Threads / Processes | 1 | 2 | 5 | 10 | 20 | 50 |
+|---------------------:|--:|--:|--:|---:|---:|---:|
+| 1  | 101.21 | 37.69 | 16.99 | **8.78** | 11.52 | 14.02 |
+| 2  | 56.96 | 27.35 | 11.11 | 9.51 | 10.70 | 10.43 |
+| 5  | 30.15 | 14.17 | 9.41 | 10.58 | 10.56 | 10.49 |
+| 10 | 17.46 | 11.50 | 10.84 | 10.47 | 10.28 | 10.56 |
+| 20 | 13.60 | 11.86 | 11.10 | 11.93 | 11.10 | 10.83 |
 
 Multiprocessing had the larger measured effect. With one thread, increasing
-from 1 to 20 processes reduced runtime from 65.77 to 13.95 seconds. With one
-process, increasing from 1 to 20 threads reduced runtime from 65.77 to 19.75
+from 1 to 10 processes reduced runtime from 101.21 to 8.78 seconds. With one
+process, increasing from 1 to 20 threads reduced runtime from 101.21 to 13.60
 seconds. The process pool dynamically starts another complete frame whenever
 a child finishes, which balances frames that require different amounts of
 work. In contrast, each image uses fixed horizontal thread regions and must
 wait for its slowest region. Creating and joining a new thread group for every
 image also adds overhead.
 
-The measured sweet spot was 5 processes with 5 threads per process, which
-completed all 50 images in 12.42 seconds. Larger combinations created more
-runnable workers than the CPU could execute simultaneously. Scheduling
-overhead, competition for CPU time, and unequal region workloads then offset
-the benefit of additional parallelism.
+The measured sweet spot was 10 processes with 1 thread per process, which
+completed all 50 images in 8.78 seconds. Increasing that configuration to 20
+or 50 processes made the run slower, and most combinations using many threads
+leveled out near 10 to 12 seconds. At that point, scheduling overhead,
+competition for CPU time, and unequal region workloads offset the benefit of
+additional parallelism.

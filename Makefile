@@ -1,6 +1,6 @@
 CC := gcc
-CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -O2 -g -MMD -MP
-LDLIBS := -ljpeg
+CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -O2 -g -MMD -MP -pthread
+LDLIBS := -ljpeg -pthread
 
 PROGRAMS := mandel mandelmovie
 OBJECTS := mandel.o jpegrw.o mandelmovie.o

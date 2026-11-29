@@ -1,8 +1,8 @@
 /**********************************************
 *  Filename: mandelmovie.c
-*  Description: creates mandel movie 
+*  Description: creates a Mandelbrot movie using processes and threads
 *  Author: Ava Latoria
-*  Date: 11/12/26
+*  Date: 11/19/26
 **********************************************/
 
 #include <errno.h>
@@ -20,12 +20,15 @@
 #define DEFAULT_WIDTH 1000
 #define DEFAULT_HEIGHT 1000
 #define DEFAULT_MAX_ITERATIONS 1000
+#define DEFAULT_THREADS 1
+#define MAX_THREADS 20
 #define OUTPUT_PATH_SIZE 4096
 
 static void show_help(const char *program);
 static int parse_positive_int(const char *text, const char *option_name);
 static pid_t start_frame(int frame, int frame_count, int width, int height,
-                         int max_iterations, const char *prefix);
+                         int max_iterations, int thread_count,
+                         const char *prefix);
 
 int main(int argc, char *argv[])
 {
@@ -34,13 +37,17 @@ int main(int argc, char *argv[])
     int width = DEFAULT_WIDTH;
     int height = DEFAULT_HEIGHT;
     int max_iterations = DEFAULT_MAX_ITERATIONS;
+    int thread_count = DEFAULT_THREADS;
     const char *prefix = "mandel";
     int option;
 
-    while ((option = getopt(argc, argv, "p:f:W:H:m:o:h")) != -1) {
+    while ((option = getopt(argc, argv, "p:t:f:W:H:m:o:h")) != -1) {
         switch (option) {
         case 'p':
             process_count = parse_positive_int(optarg, "-p");
+            break;
+        case 't':
+            thread_count = parse_positive_int(optarg, "-t");
             break;
         case 'f':
             frame_count = parse_positive_int(optarg, "-f");
@@ -85,9 +92,15 @@ int main(int argc, char *argv[])
                 process_count, frame_count);
         return EXIT_FAILURE;
     }
+    if (thread_count > MAX_THREADS) {
+        fprintf(stderr, "mandelmovie: thread count must be from 1 to %d\n",
+                MAX_THREADS);
+        return EXIT_FAILURE;
+    }
 
-    printf("Generating %d frames with at most %d child processes...\n",
-           frame_count, process_count);
+    printf("Generating %d frames with at most %d child processes and %d thread%s per child...\n",
+           frame_count, process_count, thread_count,
+           thread_count == 1 ? "" : "s");
     fflush(stdout);
 
     int next_frame = 0;
@@ -99,7 +112,7 @@ int main(int argc, char *argv[])
         while (!fork_failed && next_frame < frame_count &&
                active_children < process_count) {
             pid_t child = start_frame(next_frame, frame_count, width, height,
-                                      max_iterations, prefix);
+                                      max_iterations, thread_count, prefix);
             if (child < 0) {
                 fprintf(stderr, "mandelmovie: fork failed: %s\n",
                         strerror(errno));
@@ -169,7 +182,8 @@ static int parse_positive_int(const char *text, const char *option_name)
 
 // Fork one child and have it render its assigned frame with mandel.
 static pid_t start_frame(int frame, int frame_count, int width, int height,
-                         int max_iterations, const char *prefix)
+                         int max_iterations, int thread_count,
+                         const char *prefix)
 {
     pid_t child = fork();
     if (child != 0) {
@@ -189,12 +203,14 @@ static pid_t start_frame(int frame, int frame_count, int width, int height,
     char width_text[32];
     char height_text[32];
     char iterations_text[32];
+    char threads_text[32];
     char output_file[OUTPUT_PATH_SIZE];
 
     snprintf(scale_text, sizeof(scale_text), "%.12g", scale);
     snprintf(width_text, sizeof(width_text), "%d", width);
     snprintf(height_text, sizeof(height_text), "%d", height);
     snprintf(iterations_text, sizeof(iterations_text), "%d", max_iterations);
+    snprintf(threads_text, sizeof(threads_text), "%d", thread_count);
     if (snprintf(output_file, sizeof(output_file), "%s%d.jpg", prefix, frame) >=
         (int)sizeof(output_file)) {
         fprintf(stderr, "mandelmovie: output filename is too long\n");
@@ -208,6 +224,7 @@ static pid_t start_frame(int frame, int frame_count, int width, int height,
           "-W", width_text,
           "-H", height_text,
           "-m", iterations_text,
+          "-t", threads_text,
           "-o", output_file,
           (char *)NULL);
 
@@ -221,6 +238,8 @@ static void show_help(const char *program)
     printf("Usage: %s -p <processes> [options]\n", program);
     printf("\nOptions:\n");
     printf("  -p <count>   Maximum simultaneous children (required)\n");
+    printf("  -t <count>   Threads per child, 1-%d (default: %d)\n",
+           MAX_THREADS, DEFAULT_THREADS);
     printf("  -f <count>   Number of frames (default: %d)\n", DEFAULT_FRAMES);
     printf("  -W <pixels>  Frame width (default: %d)\n", DEFAULT_WIDTH);
     printf("  -H <pixels>  Frame height (default: %d)\n", DEFAULT_HEIGHT);
